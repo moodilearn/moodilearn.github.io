@@ -1,19 +1,59 @@
-# BYTE LAP — v1.0.0
+# فروشگاه اینترنتی بایت‌لپ
 
-A modern, responsive Persian RTL laptop storefront built with HTML, CSS, and vanilla JavaScript.
+**نسخه پروژه: ۱.۱.۰**
 
-## Pages
-- index.html: storefront homepage, categories and featured products.
-- products/index.html: catalog with search, brand/category filters and sorting.
-- products/*.html: six individual laptop product detail pages.
+بایت‌لپ یک قالب فروشگاه لپ‌تاپ با HTML، CSS و JavaScript ساده است. رابط کاربری فارسی و راست‌چین طراحی شده و در اندازه‌های مختلف صفحه نمایش واکنش‌گرا است.
 
-## Features
-- Dark and light themes saved in local storage.
-- Responsive layout and mobile navigation.
-- Product cards generated from one shared catalog.
-- Sample add-to-cart interaction with a persisted item count.
-- Versioned assets to make browser cache updates explicit.
+## صفحات اصلی
 
-Open index.html in a browser or serve the repository root using a static web server. Enable GitHub Pages from main / root to publish.
+- `index.html` — صفحه اصلی، دسته‌بندی‌ها، محصولات منتخب و مجله بایت‌لپ
+- `products/index.html` — فهرست محصولات همراه با جست‌وجو، فیلتر برند و دسته‌بندی و مرتب‌سازی
+- پوشه `products/` — شش صفحه جزئیات مستقل برای لپ‌تاپ‌ها
+- پوشه `articles/` — چهار مقاله آموزشی مستقل درباره انتخاب و شناخت لپ‌تاپ
 
-> Product names, specifications, ratings and prices are sample content; verify or replace them before real sales.
+## امکانات
+
+- پوسته روشن و تاریک با ذخیره انتخاب کاربر در مرورگر
+- طراحی واکنش‌گرا برای موبایل، تبلت و دسکتاپ
+- فهرست محصولات مشترک و تولید خودکار کارت‌های محصول
+- صفحه جزئیات همراه با مشخصات فنی و پیشنهاد محصولات مشابه
+- جست‌وجو، فیلتر و مرتب‌سازی محصولات
+- سبد خرید نمایشی با نگهداری تعداد اقلام در حافظه محلی مرورگر
+- بخش مجله و چهار مقاله دارای تصویر، خلاصه و صفحه مستقل
+- نام‌گذاری نسخه‌ای فایل‌های CSS و JavaScript برای کنترل حافظه نهان مرورگر
+
+## اجرای محلی
+
+۱. مخزن را دریافت یا کلون کنید.
+۲. فایل `index.html` را در مرورگر باز کنید؛ یا برای تجربه بهتر، پوشه پروژه را با یک وب‌سرور ایستا اجرا کنید.
+۳. برای بارگذاری فونت و تصاویر بیرونی، اتصال اینترنت لازم است.
+
+## انتشار در GitHub Pages
+
+در تنظیمات مخزن، بخش Pages را باز کنید و انتشار از شاخه `main` و پوشه ریشه `/ (root)` را انتخاب کنید. نشانی سایت:
+
+https://moodilearn.github.io
+
+## ساختار فایل‌ها
+
+```
+.
+├── index.html
+├── README.md
+├── assets/
+│   ├── css/store.v1.1.0.css
+│   └── js/
+│       ├── catalog.v1.1.0.js
+│       └── store.v1.1.0.js
+├── products/
+│   ├── index.html
+│   └── [صفحات جزئیات شش لپ‌تاپ]
+├── articles/
+│   └── [چهار صفحه مقاله]
+└── downloads/
+    └── BYTE-LAP-v1.1.0.zip
+```
+
+## نکته مهم درباره اطلاعات نمونه
+
+نام مدل‌ها، مشخصات، امتیازها، تصاویر و قیمت‌های محصولات برای نمایش نمونه هستند و پیش از استفاده تجاری باید با اطلاعات واقعی فروشگاه جایگزین و بررسی شوند. سبد خرید فعلی صرفاً نمایشی است و به سامانه سفارش، موجودی یا درگاه پرداخت متصل نیست.
