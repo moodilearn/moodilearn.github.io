@@ -1,0 +1,67 @@
+name: Deploy BYTE LAP via FTPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: byte-lap-ftps-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Publish website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Validate FTP secrets
+        id: ftp-config
+        shell: bash
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          missing=()
+          [[ -n "$FTP_SERVER" ]] || missing+=("FTP_SERVER")
+          [[ -n "$FTP_USERNAME" ]] || missing+=("FTP_USERNAME")
+          [[ -n "$FTP_PASSWORD" ]] || missing+=("FTP_PASSWORD")
+          [[ -n "$FTP_SERVER_DIR" ]] || missing+=("FTP_SERVER_DIR")
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::FTP deployment is not configured. Add repository Actions secrets: ${missing[*]}. No files were uploaded."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync website over encrypted FTPS
+        if: steps.ftp-config.outputs.configured == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: strict
+          local-dir: ./
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          dangerous-clean-slate: false
+          log-level: standard
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .github/**
+            downloads/**
+            README.md
