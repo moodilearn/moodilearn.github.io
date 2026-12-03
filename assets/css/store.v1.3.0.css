@@ -1,0 +1,3 @@
+@import url("./store.v1.2.0.css");
+/* BYTE LAP v1.3.0 — locally stored real product and editorial photographs. */
+.hero-product-image img, .editorial-art img, .product-image img, .detail-image-wrap img, .article-card-image img, .article-cover img { display:block; object-fit:cover; }
