@@ -56,6 +56,11 @@ jobs:
             if [[ ! -s "$image" ]]; then NEED_IMAGES=1; fi
           done
 
+          if [[ "$NEED_IMAGES" == "0" ]] && [[ -s downloads/BYTE-LAP-v1.3.0.zip ]]; then
+            echo "Real photos and the v1.3.0 archive are already prepared; skipping one-time image generation."
+            exit 0
+          fi
+
           if [[ "$NEED_IMAGES" == "1" ]]; then
             curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://in.store.asus.com/media/catalog/product/1/_/1._main_-_ux3405ca-pz164ws.jpg" --output assets/images/zenbook-14.jpg
             curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://img.pccomponentes.com/articles/1081/10819869/1866-apple-macbook-air-apple-m3-8gb-512gb-ssd-gpu-10-nucleos-153-medianoche.jpg" --output assets/images/macbook-air-m3.jpg
