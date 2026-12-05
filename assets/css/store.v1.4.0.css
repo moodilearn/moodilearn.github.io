@@ -1,0 +1,91 @@
+@import url("./store.v1.3.0.css");
+
+/* BYTE LAP v1.4.0 — photo backgrounds for the three category cards. */
+.category-card {
+  isolation: isolate;
+  min-height: 225px;
+  overflow: hidden;
+  border-color: rgba(255,255,255,.16);
+  background: transparent !important;
+  color: #fff;
+  box-shadow: 0 14px 36px rgba(0,0,0,.18);
+}
+
+.category-card::before,
+.category-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.category-card::before {
+  z-index: -2;
+  background-size: cover;
+  background-position: center;
+  transition: transform .55s ease;
+}
+
+.category-card::after {
+  z-index: -1;
+  background: linear-gradient(
+    270deg,
+    rgba(8,12,22,.91) 0%,
+    rgba(8,12,22,.70) 46%,
+    rgba(8,12,22,.17) 100%
+  );
+}
+
+.category-student::before {
+  background-image: url("../images/zenbook-14.jpg");
+  background-position: center 43%;
+}
+
+.category-creator::before {
+  background-image: url("../images/macbook-air-m3.jpg");
+  background-position: center 47%;
+}
+
+.category-gaming::before {
+  background-image: url("../images/rog-zephyrus-g14.png");
+  background-position: center 52%;
+}
+
+.category-card:hover::before {
+  transform: scale(1.06);
+}
+
+.category-number,
+.category-card h3,
+.category-card p {
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(0,0,0,.48);
+}
+
+.category-number {
+  position: relative;
+  z-index: 1;
+}
+
+.category-card h3 {
+  position: relative;
+  z-index: 1;
+  margin-top: 44px;
+}
+
+.category-card p {
+  position: relative;
+  z-index: 1;
+  color: rgba(255,255,255,.88);
+}
+
+.category-symbol,
+.category-arrow {
+  text-shadow: 0 2px 14px rgba(0,0,0,.55);
+}
+
+@media (max-width: 720px) {
+  .category-card {
+    min-height: 190px;
+  }
+}

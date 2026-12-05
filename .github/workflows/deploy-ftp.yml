@@ -14,15 +14,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Prepare real photos and publish website
+  package:
+    name: Build versioned ZIP for preview
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Build deterministic versioned ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+          import re
+
+          index = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r"assets/css/store\.v(\d+\.\d+\.\d+)\.css", index)
+          if not match:
+              raise SystemExit("Could not detect the website version from index.html")
+          version = match.group(1)
+          archive = Path(f"downloads/BYTE-LAP-v{version}.zip")
+          archive.parent.mkdir(parents=True, exist_ok=True)
+
+          roots = [Path("index.html"), Path("README.md"), Path("IMAGE-SOURCES.md"),
+                   Path("assets"), Path("products"), Path("articles")]
+          files = []
+          for root in roots:
+              if root.is_file():
+                  files.append(root)
+              elif root.is_dir():
+                  files.extend(p for p in root.rglob("*") if p.is_file())
+          files = sorted(set(files), key=lambda p: p.as_posix())
+
+          with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=8) as zf:
+              for path in files:
+                  info = ZipInfo(path.as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
+                  info.compress_type = ZIP_DEFLATED
+                  info.external_attr = 0o100644 << 16
+                  zf.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=8)
+
+          print(f"Built {archive} with {len(files)} project files")
+
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "downloads/BYTE-LAP-v1.4.0.zip"
+          if ! git diff --cached --quiet; then
+            git commit -m "Package BYTE LAP v1.4.0"
+            git push origin HEAD:main
+          fi
+
+  publish:
+    name: Publish to main hosting (manual only)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
       - name: Validate FTP secrets
         id: ftp-config
@@ -40,172 +95,10 @@ jobs:
           [[ -n "$FTP_SERVER_DIR" ]] || missing+=("FTP_SERVER_DIR")
           if (( ${#missing[@]} > 0 )); then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Missing repository Actions secrets: ${missing[*]}. FTP upload will be skipped."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Missing repository Actions secrets: ${missing[*]}"
+            exit 1
           fi
-
-      - name: Update site and download real photographs
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets/images assets/css assets/js downloads
-
-          NEED_IMAGES=0
-          for image in assets/images/zenbook-14.jpg assets/images/macbook-air-m3.jpg assets/images/rog-zephyrus-g14.png assets/images/legion-pro-5.jpg assets/images/thinkpad-x1-carbon.png assets/images/victus-16.jpg assets/images/article-student.jpg assets/images/article-cpu.jpg assets/images/article-memory.jpg assets/images/article-gpu.jpg; do
-            if [[ ! -s "$image" ]]; then NEED_IMAGES=1; fi
-          done
-
-          if [[ "$NEED_IMAGES" == "0" ]] && [[ -s downloads/BYTE-LAP-v1.3.0.zip ]]; then
-            echo "Real photos and the v1.3.0 archive are already prepared; skipping one-time image generation."
-            exit 0
-          fi
-
-          if [[ "$NEED_IMAGES" == "1" ]]; then
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://in.store.asus.com/media/catalog/product/1/_/1._main_-_ux3405ca-pz164ws.jpg" --output assets/images/zenbook-14.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://img.pccomponentes.com/articles/1081/10819869/1866-apple-macbook-air-apple-m3-8gb-512gb-ssd-gpu-10-nucleos-153-medianoche.jpg" --output assets/images/macbook-air-m3.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://dlcdnwebimgs.asus.com/files/media/F78BEA60-7937-4C78-A45A-F1AE66AADC68/v1/images/medium/1x/audio_laptop_solid.png" --output assets/images/rog-zephyrus-g14.png
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://aorus.az/image/cache/catalog/Notbuklar/Lenovo/Lenovo%20Legion%20Pro%205%2016IRX9%20%2883DF00E9RK%29%201-1000x1000.jpg" --output assets/images/legion-pro-5.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://p3-ofp.static.pub/fes/cms/2024/07/05/05dhzg0lrtq4i0d3wxqyjjakwmbmzr331426.png" --output assets/images/thinkpad-x1-carbon.png
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://ml.globenewswire.com/Resource/Download/eedbefce-bfa7-42a0-9eeb-50b004b9ce2f" --output assets/images/victus-16.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://images.unsplash.com/photo-1758611971270-89ce7ed506e1?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600" --output assets/images/article-student.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://images.unsplash.com/photo-1670751782084-dffc982dc63b?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600" --output assets/images/article-cpu.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://images.unsplash.com/photo-1676554565685-3aeb5d7ad1b7?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600" --output assets/images/article-memory.jpg
-            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://images.unsplash.com/photo-1756575802474-b2348cef95c3?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1600" --output assets/images/article-gpu.jpg
-          fi
-
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          image_map = {
-              "zenbook-14.svg": "zenbook-14.jpg",
-              "macbook-air-m3.svg": "macbook-air-m3.jpg",
-              "rog-zephyrus-g14.svg": "rog-zephyrus-g14.png",
-              "legion-pro-5.svg": "legion-pro-5.jpg",
-              "thinkpad-x1-carbon.svg": "thinkpad-x1-carbon.png",
-              "victus-16.svg": "victus-16.jpg",
-              "article-student.svg": "article-student.jpg",
-              "article-cpu.svg": "article-cpu.jpg",
-              "article-memory.svg": "article-memory.jpg",
-              "article-gpu.svg": "article-gpu.jpg",
-          }
-
-          pages = [Path("index.html"), *Path("products").glob("*.html"), *Path("articles").glob("*.html")]
-          for page in pages:
-              content = page.read_text(encoding="utf-8")
-              content = content.replace("store.v1.2.0.css", "store.v1.3.0.css")
-              content = content.replace("catalog.v1.2.0.js", "catalog.v1.3.0.js")
-              content = content.replace("store.v1.2.0.js", "store.v1.3.0.js")
-              for old, new in image_map.items():
-                  content = content.replace(old, new)
-              content = re.sub(r'(\.jpg|\.png)\?[^"]*', r'\1', content)
-              content = content.replace("نسخه ۱.۱.۰", "نسخه ۱.۳.۰")
-              page.write_text(content, encoding="utf-8")
-
-          catalog = Path("assets/js/catalog.v1.2.0.js").read_text(encoding="utf-8").replace("v1.2.0", "v1.3.0")
-          for old, new in image_map.items():
-              catalog = catalog.replace(old, new)
-          Path("assets/js/catalog.v1.3.0.js").write_text(catalog, encoding="utf-8")
-
-          store = Path("assets/js/store.v1.2.0.js").read_text(encoding="utf-8").replace("v1.2.0", "v1.3.0")
-          Path("assets/js/store.v1.3.0.js").write_text(store, encoding="utf-8")
-
-          Path("assets/css/store.v1.3.0.css").write_text(
-              '@import url("./store.v1.2.0.css");\n'
-              '/* BYTE LAP v1.3.0 — locally stored real product and editorial photographs. */\n'
-              '.hero-product-image img, .editorial-art img, .product-image img, .detail-image-wrap img, .article-card-image img, .article-cover img { display:block; object-fit:cover; }\n',
-              encoding="utf-8"
-          )
-
-          readme = """# فروشگاه اینترنتی بایت‌لپ
-
-          **نسخه پروژه: ۱.۳.۰**
-
-          بایت‌لپ یک قالب فروشگاه لپ‌تاپ با HTML، CSS و JavaScript ساده است. رابط کاربری فارسی و راست‌چین و در اندازه‌های مختلف صفحه واکنش‌گرا است.
-
-          ## صفحات اصلی
-          - index.html — صفحه اصلی، دسته‌بندی‌ها، محصولات منتخب و مجله بایت‌لپ
-          - products/ — فهرست محصولات و شش صفحه جزئیات لپ‌تاپ‌ها
-          - articles/ — چهار مقاله آموزشی مستقل درباره انتخاب و شناخت لپ‌تاپ
-
-          ## امکانات
-          - پوسته روشن و تاریک و طراحی واکنش‌گرا
-          - جست‌وجو، فیلتر و مرتب‌سازی محصولات
-          - سبد خرید نمایشی با نگهداری اطلاعات در حافظه محلی مرورگر
-          - چهار مقاله دارای عکس واقعی و صفحه مستقل
-          - عکس‌های واقعی شش مدل لپ‌تاپ و چهار موضوع آموزشی در assets/images/ ذخیره شده‌اند؛ نمایش تصاویر به سرویس تصویری خارجی وابسته نیست
-          - منابع تصاویر در IMAGE-SOURCES.md ثبت شده‌اند
-          - فایل‌های CSS و JavaScript نسخه‌بندی شده‌اند
-          - ZIP نسخه‌بندی‌شده در downloads/BYTE-LAP-v1.3.0.zip قرار دارد
-
-          ## اجرای محلی
-          فایل index.html را در مرورگر باز کنید یا پروژه را با یک وب‌سرور ایستا اجرا کنید. پس از دریافت کامل پروژه، برای نمایش عکس‌ها به اینترنت نیازی نیست.
-
-          ## انتشار خودکار FTP
-          GitHub Actions پس از هر Push به شاخه main سایت را از طریق FTP منتشر می‌کند. چهار Repository Secret موردنیاز: FTP_SERVER، FTP_USERNAME، FTP_PASSWORD و FTP_SERVER_DIR.
-
-          ## GitHub Pages
-          نشانی سایت: https://moodilearn.github.io
-
-          ## ساختار اصلی
-          - assets/css/store.v1.3.0.css
-          - assets/js/catalog.v1.3.0.js
-          - assets/js/store.v1.3.0.js
-          - assets/images/ — عکس‌های محلی محصولات و مقالات
-          - downloads/BYTE-LAP-v1.3.0.zip
-
-          ## نکته درباره اطلاعات نمونه و حقوق تصاویر
-          نام مدل‌ها، مشخصات، امتیازها و قیمت‌ها برای نمایش نمونه هستند و پیش از استفاده تجاری باید با اطلاعات واقعی فروشگاه جایگزین شوند. تصاویر محصولات از صفحات سازندگان یا فروشندگان و تصاویر مقالات از Unsplash انتخاب شده‌اند. منابع در IMAGE-SOURCES.md ثبت شده‌اند؛ پیش از استفاده تجاری، مجوز استفاده از تصاویر محصولات را با صاحب حق اثر بررسی کنید. سبد خرید صرفاً نمایشی است و به سفارش، موجودی یا درگاه پرداخت متصل نیست.
-          """
-          Path("README.md").write_text("\n".join(line[10:] if line.startswith("          ") else line for line in readme.splitlines()) + "\n", encoding="utf-8")
-
-          sources = """# منابع تصاویر بایت‌لپ — نسخه ۱.۳.۰
-
-          فایل‌های تصاویر در assets/images/ قرار دارند. آدرس‌های این فهرست فقط برای ثبت منبع هستند و هنگام نمایش صفحات سایت درخواست نمی‌شوند.
-
-          ## تصاویر محصولات
-          | فایل محلی | موضوع | منبع |
-          |---|---|---|
-          | zenbook-14.jpg | ASUS Zenbook 14 | [ASUS Store](https://in.store.asus.com/ai-powered-light-weight-laptop-asus-zenbook-14-oled-ux3405ca-pz164ws.html) |
-          | macbook-air-m3.jpg | Apple MacBook Air M3 | [PcComponentes](https://www.pccomponentes.com/apple-macbook-air-apple-m3-8gb-512gb-ssd-gpu-10-nucleos-153-medianoche) |
-          | rog-zephyrus-g14.png | ASUS ROG Zephyrus G14 (2024) | [ASUS ROG](https://rog.asus.com/us/laptops/rog-zephyrus/rog-zephyrus-g14-2024/) |
-          | legion-pro-5.jpg | Lenovo Legion Pro 5 | [Aorus](https://aorus.az/lenovo-legion-pro-5-16irx9-83df00e9rk) |
-          | thinkpad-x1-carbon.png | Lenovo ThinkPad X1 Carbon Gen 12 | [Lenovo](https://www.lenovo.com/ro/ro/p/laptops/thinkpad/thinkpadx1/thinkpad-x1-carbon-gen-12-14-inch-intel/len101t0083) |
-          | victus-16.jpg | HP Victus 16 | [HP press release on GlobeNewswire](https://www.globenewswire.com/news-release/2023/03/28/2635609/0/en/HP-Boosts-Gaming-Solutions-for-Awe-Inspiring-Experiences.html) |
-
-          ## تصاویر مقالات
-          | فایل محلی | موضوع | عکاس / منبع |
-          |---|---|---|
-          | article-student.jpg | دانشجو در حال کار با لپ‌تاپ | Vitaly Gariev — [Unsplash](https://unsplash.com/photos/man-working-on-a-laptop-at-a-desk-l_pGKO3rVx4/) |
-          | article-cpu.jpg | پردازنده روی مادربرد | Andrew Dawes — [Unsplash](https://unsplash.com/photos/a-close-up-of-a-cpu-chip-on-top-of-a-motherboard-mnMVFdKwSuw) |
-          | article-memory.jpg | ماژول‌های RAM | Andrey Matveev — [Unsplash](https://unsplash.com/photos/a-pair-of-ram-modules-sitting-on-top-of-a-white-table-orDa1I8NN6g) |
-          | article-gpu.jpg | کارت گرافیک درون کیس | Andrey Matveev — [Unsplash](https://unsplash.com/photos/inside-a-computer-case-with-graphics-card-and-fans-wdbXQaD6m_Y) |
-
-          تصاویر مقالات در صفحه منبع با مجوز Unsplash معرفی شده‌اند. تصاویر محصولات از صفحات رسمی سازندگان یا فروشندگان دریافت شده‌اند؛ ثبت منبع به‌معنای اعطای مجوز تجاری یا انتقال حق نشر نیست. برای استفاده تجاری، شرایط مجوز و حقوق صاحب هر تصویر را جداگانه بررسی کنید.
-          """
-          Path("IMAGE-SOURCES.md").write_text("\n".join(line[10:] if line.startswith("          ") else line for line in sources.splitlines()) + "\n", encoding="utf-8")
-          PY
-
-          for image in assets/images/zenbook-14.jpg assets/images/macbook-air-m3.jpg assets/images/rog-zephyrus-g14.png assets/images/legion-pro-5.jpg assets/images/thinkpad-x1-carbon.png assets/images/victus-16.jpg assets/images/article-student.jpg assets/images/article-cpu.jpg assets/images/article-memory.jpg assets/images/article-gpu.jpg; do
-            test -s "$image" || { echo "::error::Missing photo: $image"; exit 1; }
-            file "$image"
-          done
-
-          rm -f assets/images/*.svg
-
-          if [[ "$NEED_IMAGES" == "1" ]] || [[ ! -s downloads/BYTE-LAP-v1.3.0.zip ]]; then
-            rm -f downloads/BYTE-LAP-v1.3.0.zip
-            zip -q -r downloads/BYTE-LAP-v1.3.0.zip index.html products articles assets IMAGE-SOURCES.md README.md
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A README.md IMAGE-SOURCES.md index.html products articles assets downloads/BYTE-LAP-v1.3.0.zip
-          if ! git diff --cached --quiet; then
-            git commit -m "Replace SVG illustrations with real product photos v1.3.0"
-            git push origin HEAD:main
-          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Sync website over FTP (unencrypted)
         if: steps.ftp-config.outputs.configured == 'true'
