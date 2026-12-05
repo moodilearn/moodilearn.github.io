@@ -66,7 +66,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           VERSION=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"assets/css/store\.v(\d+\.\d+\.\d+)\.css", Path("index.html").read_text()).group(1))')
-git add "downloads/BYTE-LAP-v${VERSION}.zip"
+          git add "downloads/BYTE-LAP-v${VERSION}.zip"
           if ! git diff --cached --quiet; then
             git commit -m "Package BYTE LAP v${VERSION}"
             git push origin HEAD:main
