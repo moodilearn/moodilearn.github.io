@@ -1,0 +1,43 @@
+@import url("./store.v1.4.0.css");
+
+/* BYTE LAP v1.5.0 — calm scroll reveal motion. */
+html.is-reveal-ready .scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 30px, 0);
+  transition:
+    opacity 780ms cubic-bezier(.2,.7,.2,1),
+    transform 900ms cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+html.is-reveal-ready .scroll-reveal.reveal-from-left {
+  transform: translate3d(-34px, 0, 0);
+}
+html.is-reveal-ready .scroll-reveal.reveal-from-right {
+  transform: translate3d(34px, 0, 0);
+}
+html.is-reveal-ready .scroll-reveal.reveal-zoom {
+  transform: scale(.94);
+}
+html.is-reveal-ready .scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+/* Subtle stagger between cards in the same visual group. */
+.scroll-reveal {
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-reveal-ready .scroll-reveal,
+  html.is-reveal-ready .scroll-reveal.reveal-from-left,
+  html.is-reveal-ready .scroll-reveal.reveal-from-right,
+  html.is-reveal-ready .scroll-reveal.reveal-zoom {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
