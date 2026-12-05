@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - deploy-v1.4.0
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   package:
     name: Build versioned ZIP for preview
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -71,8 +72,8 @@ jobs:
           fi
 
   publish:
-    name: Publish to main hosting (manual only)
-    if: github.event_name == 'workflow_dispatch'
+    name: Publish approved production version
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/deploy-v1.4.0'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
